@@ -126,6 +126,7 @@ Flags32 ps_r__common_flags = {0}; // All renders
 int ps_r__LightSleepFrames = 10;
 int ps_r__particles_mt = 1;
 int ps_r__particles_mt_chunk = 256;
+int ps_r__particles_dump = 0;
 
 float ps_r__Detail_l_ambient = 0.9f;
 float ps_r__Detail_l_aniso = 0.25f;
@@ -1377,6 +1378,7 @@ void xrRender_initconsole()
 	CMD4(CCC_Integer,	"r__lsleep_frames",		&ps_r__LightSleepFrames,	4,		30		);
 	CMD4(CCC_Integer,	"r__particles_mt",		&ps_r__particles_mt,		0,		1		);
 	CMD4(CCC_Integer,	"r__particles_mt_chunk",	&ps_r__particles_mt_chunk,	32,		4096	);
+	CMD4(CCC_Integer,	"r__particles_dump",		&ps_r__particles_dump,		0,		2		);
 	CMD4(CCC_Float,		"r__ssa_glod_start",	&ps_r__GLOD_ssa_start,		128,	512		);
 	CMD4(CCC_Float,		"r__ssa_glod_end",		&ps_r__GLOD_ssa_end,		16,		96		);
 	CMD4(CCC_Float,		"r__wallmark_shift_pp",	&ps_r__WallmarkSHIFT,		0.0f,	1.f		);

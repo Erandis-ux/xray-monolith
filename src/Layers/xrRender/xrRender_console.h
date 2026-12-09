@@ -72,6 +72,7 @@ extern ENGINE_API int ps_r__Supersample;
 extern ECORE_API int ps_r__LightSleepFrames;
 extern ECORE_API int ps_r__particles_mt;
 extern ECORE_API int ps_r__particles_mt_chunk;
+extern ECORE_API int ps_r__particles_dump;
 
 extern ECORE_API float ps_r__Detail_l_ambient;
 extern ECORE_API float ps_r__Detail_l_aniso;

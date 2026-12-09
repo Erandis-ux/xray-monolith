@@ -672,6 +672,43 @@ bool ParticleRenderStream(FVF::LIT* pv, u32 count, PAPI::Particle* particles, CP
 	return need_exit.load();
 }
 
+static void ParticleDumpCollect(const CPEDef* def, u32 p_cnt)
+{
+	struct Entry
+	{
+		u32 particles = 0;
+		u32 draws = 0;
+	};
+	static xr_map<shared_str, Entry> entries;
+	static u32 frame = 0;
+
+	if (ps_r__particles_dump == 1)
+	{
+		entries.clear();
+		frame = Device.dwFrame;
+		ps_r__particles_dump = 2;
+	}
+
+	if (Device.dwFrame != frame)
+	{
+		xr_vector<std::pair<shared_str, Entry>> sorted(entries.begin(), entries.end());
+		std::sort(sorted.begin(), sorted.end(), [](const auto& a, const auto& b) { return a.second.particles > b.second.particles; });
+		u32 total = 0;
+		for (const auto& it : sorted)
+			total += it.second.particles;
+		Msg("~ particles dump: %u effects drawn, %u particles total", (u32)sorted.size(), total);
+		for (const auto& it : sorted)
+			Msg("~ particles dump: %6u particles %4u draws  %s", it.second.particles, it.second.draws, it.first.c_str());
+		entries.clear();
+		ps_r__particles_dump = 0;
+		return;
+	}
+
+	Entry& e = entries[def ? def->m_Name : shared_str("<no def>")];
+	e.particles += p_cnt;
+	e.draws++;
+}
+
 void CParticleEffect::Render(float)
 {
 #ifdef _GPA_ENABLED
@@ -683,6 +720,9 @@ void CParticleEffect::Render(float)
 	PAPI::Particle* particles;
 	u32 p_cnt;
 	ParticleManager()->GetParticles(m_HandleEffect, particles, p_cnt);
+
+	if (ps_r__particles_dump)
+		ParticleDumpCollect(m_Def, p_cnt);
 
 	if (p_cnt > 0)
 	{
