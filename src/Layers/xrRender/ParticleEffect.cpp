@@ -510,7 +510,7 @@ __forceinline void magnitude_sse(Fvector& vec, float& res)
 	_mm_store_ss((float*)&res, tv);
 }
 
-bool ParticleRenderStream(FVF::LIT* pv, u32 count, PAPI::Particle * particles, CParticleEffect * pPE)
+static bool ParticleRenderStreamRange(FVF::LIT* pv, u32 begin, u32 end, PAPI::Particle* particles, CParticleEffect* pPE, float fog_dist_sqr, float inertion_dt)
 {
 	float sina = 0.0f, cosa = 0.0f;
 	// Xottab_DUTY: changed angle to be float instead of DWORD
@@ -518,7 +518,7 @@ bool ParticleRenderStream(FVF::LIT* pv, u32 count, PAPI::Particle * particles, C
 	float angle = 0xFFFFFFFF;
 
 
-	for (u32 i = 0; i != count; ++i)
+	for (u32 i = begin; i != end; ++i)
 	{
 		PAPI::Particle& m = particles[i];
 		{
@@ -531,19 +531,17 @@ bool ParticleRenderStream(FVF::LIT* pv, u32 count, PAPI::Particle * particles, C
 			}
 			else
 			{
-				float dt = 1.f-10.f*Device.fTimeDelta;
-				clamp(dt,0.f,0.99f);
-				m.posI.inertion(m.pos, dt);
-				m.rotI.inertion(m.rot, dt);
-				m.velI.inertion(m.vel, dt);
-				m.sizeI.inertion(m.size, dt);
+				m.posI.inertion(m.pos, inertion_dt);
+				m.rotI.inertion(m.rot, inertion_dt);
+				m.velI.inertion(m.vel, inertion_dt);
+				m.sizeI.inertion(m.size, inertion_dt);
 			}
 		}
 
 		Fvector wp_eff;
 		pPE->m_XFORM.transform_tiny(wp_eff, m.posI);
 
-		if (Device.vCameraPosition.distance_to_sqr(wp_eff) > _sqr(g_pGamePersistent->Environment().CurrentEnv->fog_distance))
+		if (Device.vCameraPosition.distance_to_sqr(wp_eff) > fog_dist_sqr)
 		{
 			return true;
 		}
@@ -647,6 +645,31 @@ bool ParticleRenderStream(FVF::LIT* pv, u32 count, PAPI::Particle * particles, C
 		}
 	}
 	return false;
+}
+
+bool ParticleRenderStream(FVF::LIT* pv, u32 count, PAPI::Particle* particles, CParticleEffect* pPE)
+{
+	const float fog_dist_sqr = _sqr(g_pGamePersistent->Environment().CurrentEnv->fog_distance);
+	float inertion_dt = 1.f - 10.f * Device.fTimeDelta;
+	clamp(inertion_dt, 0.f, 0.99f);
+
+	const u32 chunk_size = (u32)ps_r__particles_mt_chunk;
+	if (!ps_r__particles_mt || count < chunk_size * 2)
+		return ParticleRenderStreamRange(pv, 0, count, particles, pPE, fog_dist_sqr, inertion_dt);
+
+	// Each particle writes exactly one sprite (4 vertices), so chunks map to disjoint vertex ranges
+	const u32 chunks = (count + chunk_size - 1) / chunk_size;
+	xr_atomic_bool need_exit = false;
+	xr_parallel_for(0u, chunks, [&](u32 chunk)
+	{
+		if (need_exit.load(std::memory_order_relaxed))
+			return;
+		const u32 begin = chunk * chunk_size;
+		const u32 end = _min(begin + chunk_size, count);
+		if (ParticleRenderStreamRange(pv + begin * 4, begin, end, particles, pPE, fog_dist_sqr, inertion_dt))
+			need_exit.store(true, std::memory_order_relaxed);
+	});
+	return need_exit.load();
 }
 
 void CParticleEffect::Render(float)
