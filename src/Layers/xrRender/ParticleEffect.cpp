@@ -691,7 +691,10 @@ static void ParticleDumpCollect(const CPEDef* def, u32 p_cnt)
 
 	if (Device.dwFrame != frame)
 	{
-		xr_vector<std::pair<shared_str, Entry>> sorted(entries.begin(), entries.end());
+		xr_vector<std::pair<shared_str, Entry>> sorted;
+		sorted.reserve(entries.size());
+		for (const auto& it : entries)
+			sorted.emplace_back(it.first, it.second);
 		std::sort(sorted.begin(), sorted.end(), [](const auto& a, const auto& b) { return a.second.particles > b.second.particles; });
 		u32 total = 0;
 		for (const auto& it : sorted)
